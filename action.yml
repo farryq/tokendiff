@@ -1,0 +1,22 @@
+name: 'tokendiff PR Context Weigher'
+description: 'Weigh pull request git diffs in LLM tokens & catch lockfile/dist/SVG bloat in CI.'
+inputs:
+  base:
+    description: 'Base git ref to diff against (default: origin/main)'
+    required: false
+    default: 'origin/main'
+  budget:
+    description: 'Maximum high-signal diff tokens allowed'
+    required: false
+    default: ''
+runs:
+  using: 'composite'
+  steps:
+    - name: Run tokendiff
+      shell: bash
+      run: |
+        ARGS="--base ${{ inputs.base }} --format markdown"
+        if [ -n "${{ inputs.budget }}" ]; then
+          ARGS="$ARGS --budget ${{ inputs.budget }}"
+        fi
+        npx -y @farryq/tokendiff $ARGS >> "$GITHUB_STEP_SUMMARY"
