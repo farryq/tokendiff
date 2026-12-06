@@ -11,6 +11,11 @@ import {
   MODEL_INPUT_USD_PER_1M,
   resolveModelInputPrice,
 } from './analyzer.js';
+import {
+  compareModelCosts,
+  renderModelComparisonTable,
+  renderPrCommentMarkdown,
+} from './compare.js';
 import { renderHtmlReport, renderMarkdownReport, renderTerminalReport } from './reporter.js';
 
 const program = new Command();
@@ -20,7 +25,7 @@ program
   .description(
     'Weigh any git diff or PR in exact LLM tokens & USD — catch lockfile/dist/SVG bloat and emit a high-signal --filter diff.'
   )
-  .version('0.2.0')
+  .version('0.3.0')
   .option('--base <ref>', 'Git base ref to diff against (e.g. main, HEAD~1)')
   .option('--staged', 'Diff staged changes (`git diff --cached`)', false)
   .option('--patch <file>', 'Read unified diff from a .patch file instead of running git')
@@ -30,11 +35,14 @@ program
     `Model for USD review cost (${Object.keys(MODEL_INPUT_USD_PER_1M).join(', ')})`,
     'claude-sonnet-4-5'
   )
+  .option('--compare-models', 'Show side-by-side USD cost across all supported LLM models', false)
+  .option('--comment', 'Emit a collapsible GitHub PR comment Markdown summary', false)
   .option('--top <n>', 'Limit table output to top N heaviest files')
   .option('-f, --format <type>', 'Output format: table | json | markdown | html', 'table')
   .option('-o, --out <path>', 'Write output to file')
   .option('--filter', 'Emit clean high-signal unified diff with lockfiles, dist & snapshots stripped', false)
   .option('-b, --budget <tokens>', 'Fail with exit code 1 if high-signal diff exceeds token budget')
+  .option('--budget-usd <usd>', 'Fail with exit code 1 if filtered PR review cost exceeds USD budget')
   .option('--demo', 'Run with a realistic demo PR diff showing 95%+ lockfile/bundle bloat', false)
   .action((opts) => {
     try {
@@ -56,6 +64,8 @@ program
       }
 
       const budget = opts.budget !== undefined ? Number.parseInt(String(opts.budget), 10) : undefined;
+      const budgetUsd =
+        opts.budgetUsd !== undefined ? Number.parseFloat(String(opts.budgetUsd)) : undefined;
       const report = analyzeUnifiedDiff(rawDiff, {
         budget: Number.isFinite(budget) ? budget : undefined,
         usdPer1MInput: usdPer1M,
@@ -70,12 +80,15 @@ program
       let output: string;
       if (opts.filter) {
         output = filterHighSignalDiff(report);
+      } else if (opts.comment) {
+        output = renderPrCommentMarkdown(displayReport);
       } else {
         const fmt = String(opts.format).toLowerCase();
         if (fmt === 'json') {
           const cleanReport = {
             ...displayReport,
             files: displayReport.files.map(({ rawChunk: _omit, ...rest }) => rest),
+            ...(opts.compareModels ? { modelComparison: compareModelCosts(report) } : {}),
           };
           output = JSON.stringify(cleanReport, null, 2);
         } else if (fmt === 'markdown') {
@@ -83,7 +96,9 @@ program
         } else if (fmt === 'html') {
           output = renderHtmlReport(displayReport);
         } else {
-          output = renderTerminalReport(displayReport);
+          output =
+            renderTerminalReport(displayReport) +
+            (opts.compareModels ? renderModelComparisonTable(compareModelCosts(report)) : '');
         }
       }
 
@@ -96,7 +111,9 @@ program
         process.stdout.write(output.endsWith('\n') ? output : `${output}\n`);
       }
 
-      if (report.budgetExceeded) {
+      const usdExceeded =
+        budgetUsd !== undefined && Number.isFinite(budgetUsd) && report.filteredCostUsd > budgetUsd;
+      if (!opts.demo && (report.budgetExceeded || usdExceeded)) {
         process.exitCode = 1;
       }
     } catch (err) {
