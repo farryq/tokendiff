@@ -1,5 +1,26 @@
 import { encode } from 'gpt-tokenizer';
 
+export const MODEL_INPUT_USD_PER_1M: Record<string, number> = {
+  'claude-sonnet-4-5': 3.0,
+  'claude-opus-4-5': 15.0,
+  'claude-haiku-4-5': 0.8,
+  'gpt-5': 1.25,
+  'gpt-4.1': 2.0,
+  'gemini-2.5-pro': 1.25,
+  'gemini-3-flash': 0.15,
+};
+
+export function resolveModelInputPrice(modelId?: string): { model: string; usdPer1M: number } {
+  const key = (modelId ?? 'claude-sonnet-4-5').trim().toLowerCase();
+  const usdPer1M = MODEL_INPUT_USD_PER_1M[key];
+  if (usdPer1M === undefined) {
+    throw new Error(
+      `Unknown model "${modelId}". Supported: ${Object.keys(MODEL_INPUT_USD_PER_1M).join(', ')}`
+    );
+  }
+  return { model: key, usdPer1M };
+}
+
 export type BloatCategory = 'lockfile' | 'generated-dist' | 'snapshot-svg' | 'oversized' | 'signal';
 
 export interface DiffFileWeight {

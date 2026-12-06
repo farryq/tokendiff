@@ -3,6 +3,8 @@ export {
   buildDemoDiff,
   classifyDiffFile,
   filterHighSignalDiff,
+  MODEL_INPUT_USD_PER_1M,
+  resolveModelInputPrice,
   splitUnifiedDiff,
   type BloatCategory,
   type DiffFileWeight,
