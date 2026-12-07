@@ -16,6 +16,7 @@ import {
   renderModelComparisonTable,
   renderPrCommentMarkdown,
 } from './compare.js';
+import { loadConfig, renderSarifReport } from './config_sarif.js';
 import { renderHtmlReport, renderMarkdownReport, renderTerminalReport } from './reporter.js';
 
 const program = new Command();
@@ -25,20 +26,20 @@ program
   .description(
     'Weigh any git diff or PR in exact LLM tokens & USD — catch lockfile/dist/SVG bloat and emit a high-signal --filter diff.'
   )
-  .version('0.3.0')
+  .version('0.4.0')
   .option('--base <ref>', 'Git base ref to diff against (e.g. main, HEAD~1)')
   .option('--staged', 'Diff staged changes (`git diff --cached`)', false)
   .option('--patch <file>', 'Read unified diff from a .patch file instead of running git')
   .option('--stdin', 'Read unified diff from standard input (for Unix pipes)', false)
+  .option('--config <path>', 'Path to .tokendiffrc.json config file')
   .option(
     '-m, --model <id>',
-    `Model for USD review cost (${Object.keys(MODEL_INPUT_USD_PER_1M).join(', ')})`,
-    'claude-sonnet-4-5'
+    `Model for USD review cost (${Object.keys(MODEL_INPUT_USD_PER_1M).join(', ')})`
   )
   .option('--compare-models', 'Show side-by-side USD cost across all supported LLM models', false)
   .option('--comment', 'Emit a collapsible GitHub PR comment Markdown summary', false)
   .option('--top <n>', 'Limit table output to top N heaviest files')
-  .option('-f, --format <type>', 'Output format: table | json | markdown | html', 'table')
+  .option('-f, --format <type>', 'Output format: table | json | markdown | html | sarif', 'table')
   .option('-o, --out <path>', 'Write output to file')
   .option('--filter', 'Emit clean high-signal unified diff with lockfiles, dist & snapshots stripped', false)
   .option('-b, --budget <tokens>', 'Fail with exit code 1 if high-signal diff exceeds token budget')
@@ -46,7 +47,8 @@ program
   .option('--demo', 'Run with a realistic demo PR diff showing 95%+ lockfile/bundle bloat', false)
   .action((opts) => {
     try {
-      const { usdPer1M } = resolveModelInputPrice(opts.model);
+      const cfg = opts.demo ? {} : loadConfig(process.cwd(), opts.config ? String(opts.config) : undefined);
+      const { usdPer1M } = resolveModelInputPrice(opts.model ?? cfg.model ?? 'claude-sonnet-4-5');
       let rawDiff: string;
       if (opts.demo) {
         rawDiff = buildDemoDiff();
@@ -63,11 +65,12 @@ program
         rawDiff = execSync(cmd, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
       }
 
-      const budget = opts.budget !== undefined ? Number.parseInt(String(opts.budget), 10) : undefined;
+      const budget =
+        opts.budget !== undefined ? Number.parseInt(String(opts.budget), 10) : cfg.budget;
       const budgetUsd =
-        opts.budgetUsd !== undefined ? Number.parseFloat(String(opts.budgetUsd)) : undefined;
+        opts.budgetUsd !== undefined ? Number.parseFloat(String(opts.budgetUsd)) : cfg.budgetUsd;
       const report = analyzeUnifiedDiff(rawDiff, {
-        budget: Number.isFinite(budget) ? budget : undefined,
+        budget: budget !== undefined && Number.isFinite(budget) ? budget : undefined,
         usdPer1MInput: usdPer1M,
       });
 
@@ -95,6 +98,8 @@ program
           output = renderMarkdownReport(displayReport);
         } else if (fmt === 'html') {
           output = renderHtmlReport(displayReport);
+        } else if (fmt === 'sarif') {
+          output = renderSarifReport(displayReport);
         } else {
           output =
             renderTerminalReport(displayReport) +
