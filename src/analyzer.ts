@@ -2,13 +2,22 @@ import { encode } from 'gpt-tokenizer';
 
 export const MODEL_INPUT_USD_PER_1M: Record<string, number> = {
   'claude-sonnet-4-5': 3.0,
+  'claude-sonnet-4': 3.0,
   'claude-opus-4-5': 15.0,
+  'claude-opus-4': 15.0,
   'claude-haiku-4-5': 0.8,
   'gpt-5': 1.25,
   'gpt-4.1': 2.0,
   'gemini-2.5-pro': 1.25,
   'gemini-3-flash': 0.15,
+  'deepseek-r1': 0.55,
+  'deepseek-v3': 0.27,
+  'qwen-3-coder': 0.3,
 };
+
+export function topTokenHotspots(report: TokenDiffReport, limit = 5): DiffFileWeight[] {
+  return [...report.files].sort((a, b) => b.tokens - a.tokens).slice(0, Math.max(0, limit));
+}
 
 export function resolveModelInputPrice(modelId?: string): { model: string; usdPer1M: number } {
   const key = (modelId ?? 'claude-sonnet-4-5').trim().toLowerCase();

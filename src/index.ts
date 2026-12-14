@@ -6,6 +6,7 @@ export {
   MODEL_INPUT_USD_PER_1M,
   resolveModelInputPrice,
   splitUnifiedDiff,
+  topTokenHotspots,
   type BloatCategory,
   type DiffFileWeight,
   type TokenDiffReport,
