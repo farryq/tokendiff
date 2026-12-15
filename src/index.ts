@@ -12,3 +12,4 @@ export {
   type TokenDiffReport,
 } from './analyzer.js';
 export { renderHtmlReport, renderMarkdownReport, renderTerminalReport } from './reporter.js';
+export { compareModelCosts, renderModelComparisonTable, renderPrCommentMarkdown, summarizeContextFit, type ContextWindowFit } from './compare.js';

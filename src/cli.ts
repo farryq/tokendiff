@@ -15,6 +15,7 @@ import {
   compareModelCosts,
   renderModelComparisonTable,
   renderPrCommentMarkdown,
+  summarizeContextFit,
 } from './compare.js';
 import { loadConfig, renderSarifReport } from './config_sarif.js';
 import { renderHtmlReport, renderMarkdownReport, renderTerminalReport } from './reporter.js';
@@ -26,7 +27,7 @@ program
   .description(
     'Weigh any git diff or PR in exact LLM tokens & USD — catch lockfile/dist/SVG bloat and emit a high-signal --filter diff.'
   )
-  .version('0.4.0')
+  .version('0.6.0')
   .option('--base <ref>', 'Git base ref to diff against (e.g. main, HEAD~1)')
   .option('--staged', 'Diff staged changes (`git diff --cached`)', false)
   .option('--patch <file>', 'Read unified diff from a .patch file instead of running git')
@@ -91,6 +92,7 @@ program
           const cleanReport = {
             ...displayReport,
             files: displayReport.files.map(({ rawChunk: _omit, ...rest }) => rest),
+            contextFit: summarizeContextFit(report),
             ...(opts.compareModels ? { modelComparison: compareModelCosts(report) } : {}),
           };
           output = JSON.stringify(cleanReport, null, 2);

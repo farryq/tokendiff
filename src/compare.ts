@@ -1,5 +1,36 @@
 import { MODEL_INPUT_USD_PER_1M, type TokenDiffReport } from './analyzer.js';
 
+export interface ContextWindowFit {
+  model: string;
+  windowTokens: number;
+  rawPct: number;
+  filteredPct: number;
+  rawFits: boolean;
+  filteredFits: boolean;
+}
+
+const CONTEXT_WINDOWS: Array<{ model: string; windowTokens: number }> = [
+  { model: 'deepseek-r1', windowTokens: 64_000 },
+  { model: 'gpt-4o', windowTokens: 128_000 },
+  { model: 'claude-sonnet-4-5', windowTokens: 200_000 },
+  { model: 'gemini-2.5-pro', windowTokens: 1_000_000 },
+];
+
+export function summarizeContextFit(report: TokenDiffReport): ContextWindowFit[] {
+  return CONTEXT_WINDOWS.map(({ model, windowTokens }) => {
+    const rawPct = Number(((report.totalTokens / windowTokens) * 100).toFixed(1));
+    const filteredPct = Number(((report.signalTokens / windowTokens) * 100).toFixed(1));
+    return {
+      model,
+      windowTokens,
+      rawPct,
+      filteredPct,
+      rawFits: report.totalTokens <= windowTokens,
+      filteredFits: report.signalTokens <= windowTokens,
+    };
+  });
+}
+
 export interface ModelCostRow {
   model: string;
   usdPer1M: number;
