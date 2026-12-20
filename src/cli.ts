@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import chalk from 'chalk';
@@ -27,7 +27,7 @@ program
   .description(
     'Weigh any git diff or PR in exact LLM tokens & USD — catch lockfile/dist/SVG bloat and emit a high-signal --filter diff.'
   )
-  .version('0.6.0')
+  .version('0.6.1')
   .option('--base <ref>', 'Git base ref to diff against (e.g. main, HEAD~1)')
   .option('--staged', 'Diff staged changes (`git diff --cached`)', false)
   .option('--patch <file>', 'Read unified diff from a .patch file instead of running git')
@@ -58,12 +58,12 @@ program
       } else if (opts.patch) {
         rawDiff = fs.readFileSync(path.resolve(String(opts.patch)), 'utf8');
       } else {
-        const cmd = opts.staged
-          ? 'git diff --cached'
+        const gitArgs = opts.staged
+          ? ['diff', '--cached']
           : opts.base
-            ? `git diff ${String(opts.base)}`
-            : 'git diff HEAD';
-        rawDiff = execSync(cmd, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+            ? ['diff', String(opts.base)]
+            : ['diff', 'HEAD'];
+        rawDiff = execFileSync('git', gitArgs, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
       }
 
       const budget =

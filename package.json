@@ -1,6 +1,6 @@
 {
   "name": "@farryq/tokendiff",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Weigh any git diff or PR in exact LLM tokens & USD — catch lockfile/dist/SVG bloat and emit a high-signal --filter diff cutting AI code review tokens by 80–95%.",
   "homepage": "https://github.com/farryq/tokendiff#readme",
   "repository": {
